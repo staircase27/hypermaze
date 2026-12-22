@@ -1,0 +1,433 @@
+diff --git a/src/hypermaze/controller.cc b/src/hypermaze/controller.cc
+index cc9a9b9..07a261f 100644
+--- a/src/hypermaze/controller.cc
++++ b/src/hypermaze/controller.cc
+@@ -17,6 +17,8 @@ namespace irr{
+       if (event.EventType == irr::EET_KEY_INPUT_EVENT && event.KeyInput.PressedDown){
+         KeyMap::Action a;
+         a=map.getTriggeredAction(KeySpec(event.KeyInput.Key,event.KeyInput.Shift,event.KeyInput.Control));
++        if(!hypermazeFileBrowserEnabled() && (a==KeyMap::A_LOAD || a==KeyMap::A_SAVE))
++          return true;
+         if(a!=KeyMap::A_NONE){
+           actionTriggered[a]=true;
+           return true;
+@@ -204,13 +206,13 @@ namespace irr{
+       undobutton->setEnabled(show);
+       helpbutton->setEnabled(show);
+       generatebutton->setEnabled(show);
+-      loadbutton->setEnabled(show);
+-      savebutton->setEnabled(show);
++      loadbutton->setEnabled(show && hypermazeFileBrowserEnabled());
++      savebutton->setEnabled(show && hypermazeFileBrowserEnabled());
+       undobutton->setVisible(show);
+       helpbutton->setVisible(show);
+       generatebutton->setVisible(show);
+-      loadbutton->setVisible(show);
+-      savebutton->setVisible(show);
++      loadbutton->setVisible(show && hypermazeFileBrowserEnabled());
++      savebutton->setVisible(show && hypermazeFileBrowserEnabled());
+     }
+     HUDController::HUDController(PuzzleDisplay& pd,irr::IrrlichtDevice *device,FontManager* fm,SoundManager* sm,MultiInterfaceController* base):Controller(pd),
+         undoclicked(false),helpclicked(false),generateclicked(false),loadclicked(false),saveclicked(false),
+@@ -243,6 +245,7 @@ namespace irr{
+       generatebutton->setUseAlphaChannel(true);
+       loadbutton->setUseAlphaChannel(true);
+       savebutton->setUseAlphaChannel(true);
++      showGUI(true);
+     };
+ 
+ 
+diff --git a/src/hypermaze/guis.cc b/src/hypermaze/guis.cc
+index 4f65216..0842ef5 100644
+--- a/src/hypermaze/guis.cc
++++ b/src/hypermaze/guis.cc
+@@ -470,6 +470,7 @@ bool SaveGui::OnEventImpl(const irr::SEvent &event){
+   return false;
+ };
+ bool SaveGui::save(irr::IrrlichtDevice* _device,FontManager* _fm,PuzzleDisplay& pd){
++  if(!hypermazeFileBrowserEnabled()) return false;
+   this->pd=&pd;
+   main(_device,_fm);
+   return okClicked;
+@@ -561,6 +562,7 @@ bool OpenGui::OnEventImpl(const irr::SEvent &event){
+   return false;
+ };
+ bool OpenGui::open(irr::IrrlichtDevice* _device,FontManager* _fm,PuzzleDisplay& pd){
++  if(!hypermazeFileBrowserEnabled()) return false;
+   this->pd=&pd;
+   main(_device,_fm);
+   return okClicked;
+@@ -621,6 +623,7 @@ bool OpenGui::run(){
+ }
+ #else
+ bool SaveGui::save(irr::IrrlichtDevice* _device,FontManager* _fm,PuzzleDisplay& pd){
++  if(!hypermazeFileBrowserEnabled()) return false;
+   this->pd=&pd;
+   return this->display(_device,_fm);
+ }
+@@ -668,6 +671,7 @@ bool SaveGui::filterfiles(int i, const irr::fschar_t* file, bool folder) {
+ 
+ 
+ bool OpenGui::open(irr::IrrlichtDevice* _device,FontManager* _fm,PuzzleDisplay& pd){
++  if(!hypermazeFileBrowserEnabled()) return false;
+   this->pd=&pd;
+   return this->display(_device,_fm);
+ }
+@@ -731,6 +735,9 @@ bool OpenGui::filterfiles(int i, const irr::fschar_t* file, bool folder) {
+ #endif // USEOPENSAVE
+ 
+ bool WinGui::OnEventImpl(const irr::SEvent &event){
++  if(!hypermazeFileBrowserEnabled() && event.EventType==irr::EET_GUI_EVENT &&
++     (event.GUIEvent.Caller->getID()==GUI_ID_LOAD_BUTTON || event.GUIEvent.Caller->getID()==GUI_ID_SAVE_BUTTON))
++    return true;
+   if(event.EventType == irr::EET_GUI_EVENT){
+     if(event.GUIEvent.EventType==irr::gui::EGET_BUTTON_CLICKED){
+       switch(event.GUIEvent.Caller->getID()){
+@@ -785,11 +792,11 @@ bool WinGui::OnEventImpl(const irr::SEvent &event){
+       generateClicked=true;
+       keyblock=0;
+       return true;
+-    }else if(event.KeyInput.Key==irr::KEY_KEY_L){
++    }else if(hypermazeFileBrowserEnabled() && event.KeyInput.Key==irr::KEY_KEY_L){
+       loadClicked=true;
+       keyblock=0;
+       return true;
+-    }else if(event.KeyInput.Key==irr::KEY_KEY_S){
++    }else if(hypermazeFileBrowserEnabled() && event.KeyInput.Key==irr::KEY_KEY_S){
+       saveClicked=true;
+       keyblock=0;
+       return true;
+@@ -828,7 +835,9 @@ void WinGui::createGUI(){
+   text->drop();
+ 
+   irr::IGUIButton* def=guienv->addButton(irr::rect<irr::s32>(center.X+size.Width/2-320,center.Y+size.Height/2-32-32-10,center.X+size.Width/2-130,center.Y+size.Height/2-32-10),getTopElement(),GUI_ID_OK_BUTTON,L"Back to Current Maze (b)");
++  if(hypermazeFileBrowserEnabled())
+   guienv->addButton(irr::rect<irr::s32>(center.X+size.Width/2-120,center.Y+size.Height/2-32-32-10,center.X+size.Width/2,center.Y+size.Height/2-32-10),getTopElement(),GUI_ID_SAVE_BUTTON,L"Save Maze (s)");
++  if(hypermazeFileBrowserEnabled())
+   guienv->addButton(irr::rect<irr::s32>(center.X+size.Width/2-120,center.Y+size.Height/2-32,center.X+size.Width/2,center.Y+size.Height/2),getTopElement(),GUI_ID_LOAD_BUTTON,L"Load a Maze (l)");
+   guienv->addButton(irr::rect<irr::s32>(center.X+size.Width/2-320,center.Y+size.Height/2-32,center.X+size.Width/2-130,center.Y+size.Height/2),getTopElement(),GUI_ID_GENERATE_BUTTON,L"Generate New Maze (g)");
+ 
+diff --git a/src/hypermaze/guis.hh b/src/hypermaze/guis.hh
+index 741f43b..060718d 100644
+--- a/src/hypermaze/guis.hh
++++ b/src/hypermaze/guis.hh
+@@ -12,6 +12,14 @@
+ 
+ #ifndef GUIS_HH_INC
+ #define GUIS_HH_INC
++// File dialogs operate on the desktop filesystem, not the browser player.
++inline bool hypermazeFileBrowserEnabled(){
++#ifdef __EMSCRIPTEN__
++  return false;
++#else
++  return true;
++#endif
++}
+ class Maze;
+ class PuzzleDisplay;
+ 
+diff --git a/src/hypermaze/hypermaze.cc b/src/hypermaze/hypermaze.cc
+index ebabc32..1540852 100644
+--- a/src/hypermaze/hypermaze.cc
++++ b/src/hypermaze/hypermaze.cc
+@@ -1,3 +1,4 @@
++#include <emscripten.h>
+ #ifdef MSVC
+ #pragma comment(linker, "/SUBSYSTEM:windows /ENTRY:mainCRTStartup")
+ #endif
+@@ -195,7 +196,7 @@ int main(int argc,char* argv[]){
+   }
+   cout<<"End Drives"<<endl;
+ 
+-  irr::IrrlichtDevice *device = irr::createDevice( irr::video::EDT_OPENGL,
++  irr::IrrlichtDevice *device = irr::createDevice( irr::video::EDT_BURNINGSVIDEO,
+       irr::dimension2d<irr::u32>(640, 480), 16, false, false, false);
+ 
+   if (!device)
+@@ -282,11 +283,15 @@ int main(int argc,char* argv[]){
+ 
+   while(device->run())
+   {
++    emscripten_sleep(16);
+     const irr::u32 now = device->getTimer()->getTime();
+ 
+     pd.sc.setnow(now);
+ 
+     c->run(now);
++    unsigned int checksum=0; int selected=0;
++    for(auto it=pd.sp.getString()->begin();it!=pd.sp.getString()->end();++it){checksum=checksum*31+it->pos.X*100+it->pos.Y*10+it->pos.Z;selected+=it->selected;}
++    EM_ASM({window.dfgState=Object();window.dfgState.score=$0;window.dfgState.checksum=$1;window.dfgState.selected=$2;},pd.sp.getScore(),checksum,selected);
+ 
+     sm->run();
+ 
+diff --git a/src/irrshared/gui.cc b/src/irrshared/gui.cc
+index 547e556..54eec69 100644
+--- a/src/irrshared/gui.cc
++++ b/src/irrshared/gui.cc
+@@ -1,3 +1,4 @@
++#include <emscripten.h>
+ /**
+  * @file gui.cc
+  * @brief Implementation of gui.hh
+@@ -43,6 +44,7 @@ void BaseGui::main(irr::IrrlichtDevice* _device,FontManager* _fm){
+   createGUI();
+ 
+   while(device->run()){
++    emscripten_sleep(16);
+ 
+     if(!run())
+       break;
+diff --git a/src/shared/sound.cc b/src/shared/sound.cc
+index 09fae87..5b44925 100644
+--- a/src/shared/sound.cc
++++ b/src/shared/sound.cc
+@@ -1,229 +1,22 @@
+-/**
+- * @file sound.cc
+- * @brief Implementation of sound.hh
+- */
++// Browser implementation of the original Hypermaze SoundManager interface.
+ #include "sound.hh"
+-
+-#ifdef USE_OPENAL
+-#include <AL/al.h>
+-#include <AL/alc.h>
+-#include <AL/alut.h>
+-#include <cstring>
+-/// Position of the source sound.
+-static const ALfloat SourcePos[] = { 0.0, 0.0, 0.0 };
+-/// Velocity of the source sound.
+-static const ALfloat SourceVel[] = { 0.0, 0.0, 0.0 };
+-/// Position of the Listener.
+-static const ALfloat ListenerPos[] = { 0.0, 0.0, 0.0 };
+-/// Velocity of the Listener.
+-static const ALfloat ListenerVel[] = { 0.0, 0.0, 0.0 };
+-/// Orientation of the Listener. (first 3 elements are "at", second 3 are "up")
+-/**
+- * Also note that these should be units of '1'.
+- */
+-static const ALfloat ListenerOri[] = { 0.0, 0.0, -1.0,  0.0, 1.0, 0.0 };
+-
+-
+-/// An implementation of SoundManager that uses openAl and ALUT
+-class OpenALSoundManager: public SoundManager{
+-    #define NUM_EFFECTS 2 ///< The number of effects available
+-    #define NUM_MUSICS 2 ///< Number of music tracks that can be loaded at once
+-    #define NUM_BUFFERS (NUM_EFFECTS+NUM_MUSICS) ///< The number of buffers we therefore need
+-    #define NUM_SOURCES 2 ///< The number of things that can be played at the same time
+-    bool valid; ///< Are we valid
+-    bool playing; ///< If music is currently playing
+-    ALuint  buffer[NUM_BUFFERS]; ///< An array containing the buffers to use
+-    ALuint  source[NUM_SOURCES]; ///< An array containing the sources
+-
+-  public:
+-    /// Construct a new SoundManager
+-    OpenALSoundManager():valid(true),playing(false),buffer(){
+-      memset(buffer,0,2*sizeof(ALuint));
+-      if(!alutInit(0, 0)){
+-        valid=false;
+-        return;
+-      }
+-
+-      alGenSources(NUM_SOURCES, source);
+-
+-      for(int i=0;i<NUM_SOURCES;++i){
+-        alSourcef (source[i], AL_PITCH,    1.0      );
+-        alSourcef (source[i], AL_GAIN,     1.0      );
+-        alSourcefv(source[i], AL_POSITION, SourcePos);
+-        alSourcefv(source[i], AL_VELOCITY, SourceVel);
+-        alSourcei (source[i], AL_LOOPING,  false     );
+-      }
+-
+-      alListenerfv(AL_POSITION,    ListenerPos);
+-      alListenerfv(AL_VELOCITY,    ListenerVel);
+-      alListenerfv(AL_ORIENTATION, ListenerOri);
+-    }
+-
+-    /// load the next music track
+-    void loadMusic(ALuint* buffer){
+-      if(!ms)
+-        return
+-      alDeleteBuffers(1, buffer);
+-      const char* track=ms->getNextTrack();
+-      if(!track){
+-        playing=false;
+-        return;
+-      }
+-      if(!ml)
+-        *buffer=alutCreateBufferFromFile(track);
+-      else{
+-        int length;
+-        void* data=ml->loadTrack(track,length);
+-        *buffer=alutCreateBufferFromFileImage(data,length);
+-        ml->finished(data,length);
+-      }
+-    }
+-
+-    virtual void setMusicVolume(unsigned int volume){
+-      alSourcef(source[1],AL_GAIN,volume/50.0);
+-    };
+-    virtual void setEffectVolume(unsigned int volume){
+-      alSourcef(source[0],AL_GAIN,volume/50.0);
+-    };
+-
+-    virtual unsigned int getMusicVolume(){
+-      ALfloat vol=1.0;
+-      alGetSourcef(source[1],AL_GAIN,&vol);
+-      return (unsigned int)(vol*50.0);
+-    };
+-    virtual unsigned int getEffectVolume(){
+-      ALfloat vol=1.0;
+-      alGetSourcef(source[1],AL_GAIN,&vol);
+-      return (unsigned int)(vol*50.0);
+-    };
+-
+-    /**
+-     * @copydoc SoundManager::playEffect
+-     * Loads the effect using the set MusicLoader and MusicSource.
+-     * If a different effect is already playing this new effect will replace it.
+-     * If the same effect is already playing this just ignore the request.
+-     */
+-    virtual void playEffect(SOUND_EFFECT effect){
+-      if(buffer[(int) effect]==0){
+-        const char* track=ms->getEffectName(effect);
+-        if(!track){
+-          return;
+-        }
+-        if(!ml)
+-          buffer[(int) effect]=alutCreateBufferFromFile(track);
+-        else{
+-          int length;
+-          void* data=ml->loadTrack(track,length);
+-          buffer[(int) effect]=alutCreateBufferFromFileImage(data,length);
+-          ml->finished(data,length);
+-        }
+-      }
+-      ALint cur;
+-      alGetSourcei(source[0],AL_BUFFER,&cur);
+-      if(cur==buffer[(int) effect]){
+-        alGetSourcei(source[0],AL_SOURCE_STATE,&cur);
+-        if(cur!=AL_PLAYING)
+-          alSourcePlay(source[0]);
+-      }else{
+-        alSourcei(source[0],AL_BUFFER,buffer[(int) effect]);
+-        alSourcePlay(source[0]);
+-      }
+-    }
+-
+-    virtual void startMusic(){
+-      playing=true;
+-      run();
+-    };
+-    virtual void stopMusic(){
+-      playing=false;
+-      alSourcePause(source[0]);
+-    };
+-    virtual bool isPlaying(){
+-      return playing;
+-    }
+-
+-    /**
+-     * @copydoc SoundManager::run
+-     * This queues the next track and starts it
+-     * playing if needed either due to being told
+-     * to start or the previous track running out.
+-     */
+-    virtual void run(){
+-      if(!playing)
+-        return;
+-      {
+-        ALuint toreplace[NUM_MUSICS]={0};
+-        ALint count=0;
+-        ALint queued=0;
+-        alGetSourcei(source[1],AL_BUFFERS_QUEUED,&queued);
+-        if(queued==0){
+-          for(int i=0;i<NUM_MUSICS;++i)
+-            toreplace[i]=buffer[i+NUM_EFFECTS];
+-            count=NUM_MUSICS;
+-        }else{
+-          ALint i=0;
+-          alGetSourcei(source[1],AL_BUFFERS_PROCESSED,&i);
+-          if(i){
+-            alSourceUnqueueBuffers(source[1],i,toreplace);
+-            alGetSourcei(source[1],AL_BUFFERS_QUEUED,&i);
+-            count=queued-i;
+-          }
+-        }
+-        if(!count)
+-          return;
+-        for(int i=0;i<count;++i){
+-          ALuint newbuf=toreplace[i];
+-          loadMusic(&newbuf);
+-          for(int j=0;j<NUM_MUSICS;++j)
+-            if(toreplace[i]==buffer[j+NUM_EFFECTS])
+-              buffer[j+NUM_EFFECTS]=newbuf;
+-          toreplace[i]=newbuf;
+-        }
+-
+-        alSourceQueueBuffers(source[1],count,toreplace);
+-      }
+-      {
+-        ALint i=0;
+-        alGetSourcei(source[1],AL_SOURCE_STATE,&i);
+-        if(i!=AL_PLAYING)
+-          alSourcePlay(source[1]);
+-      }
+-    };
+-
+-    virtual bool isValid(){return valid;};
+-
+-    virtual ~OpenALSoundManager(){
+-      alDeleteBuffers(NUM_BUFFERS, buffer);
+-      alDeleteSources(NUM_SOURCES, source);
+-      alutExit();
+-    }
+-};
+-SoundManager* createSoundManager(){
+-  return new OpenALSoundManager();
+-}
+-
+-#else
+-/// An implementation of SoundManager that does nothing
+-class EmptySoundManager: public SoundManager{
+-  public:
+-    virtual void setMusicVolume(unsigned int volume){};
+-    virtual void setEffectVolume(unsigned int volume){};
+-
+-    virtual unsigned int getMusicVolume(){return 0;};
+-    virtual unsigned int getEffectVolume(){return 0;};
+-
+-    virtual void playEffect(SOUND_EFFECT effect){};
+-
+-    virtual void startMusic(){};
+-    virtual void stopMusic(){};
+-    virtual bool isPlaying(){return false;}
+-
+-    virtual void run(){};
+-
+-    virtual bool isValid(){return false;};
++#include <string>
++#include "irrlicht_web_audio.h"
++
++class BrowserSoundManager: public SoundManager {
++ unsigned int musicVolume=50;unsigned int effectVolume=50;bool playing=false;
++public:
++ BrowserSoundManager(){ms=0;ml=0;}
++ void setMusicVolume(unsigned int value){musicVolume=value;}
++ void setEffectVolume(unsigned int value){effectVolume=value;}
++ unsigned int getMusicVolume(){return musicVolume;}
++ unsigned int getEffectVolume(){return effectVolume;}
++ void playEffect(SOUND_EFFECT effect){const char* path=ms?ms->getEffectName(effect):0;if(path)irrweb::playSound((std::string("/data/")+path).c_str(),effectVolume/100.);}
++ // The original release ships effects, no music tracks.
++ void startMusic(){playing=true;}
++ void stopMusic(){playing=false;}
++ bool isPlaying(){return playing;}
++ void run(){}
++ bool isValid(){return true;}
+ };
+-
+-SoundManager* createSoundManager(){
+-  return new EmptySoundManager();
+-}
+-#endif
++SoundManager* createSoundManager(){return new BrowserSoundManager();}
