@@ -24,3 +24,6 @@ aclocal.m4
 autom4te.cache
 Makefile.in
 missing
+
+# Browser version, made by web_build/build.py
+/web/

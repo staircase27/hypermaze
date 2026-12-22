@@ -1,0 +1,26 @@
+{
+  "toolchain": "Emscripten 5.0.7 (263db4cffa6f9fc2ec514a70abac81362ea41849)",
+  "runtime": {
+    "name": "Irrlicht Engine 1.9.0 alpha",
+    "upstream": "https://github.com/DarkFieldGames/irrlicht-web, based on https://github.com/zaki/irrlicht at 97472da9c22ae4a49dfcefb9da5156601fa6a82a",
+    "revision": "a6a94b611d4b65f26530144c6c4a6bc559b0b29b",
+    "license": "zlib-style Irrlicht license (include/irrlicht.h)",
+    "renderer": "Original Burning\u2019s Video software renderer; SDL1 input and browser canvas presentation"
+  },
+  "distribution": "This repository. web_build/ contains the game patch, the pinned third-party commits and the build script",
+  "readiness": "First completed rendered frame sends dfg-game-ready; abort/window errors send dfg-game-error",
+  "title": "Hypermaze",
+  "source": {
+    "upstream": "https://github.com/staircase27/hypermaze",
+    "revision": "f5b86da7084c69cba5f4ecbcb52173b62a7c54b1",
+    "license": "GPL-2.0; original COPYING included"
+  },
+  "changes": [
+    "Use original Irrlicht software renderer, isolated /data assets and original bundled levels/keymap/fonts.",
+    "Yield original main and nested modal GUI loops with Asyncify/emscripten_sleep.",
+    "Replace optional OpenAL backend with browser playback of original block/success WAV effects. Original release contains no music tracks.",
+    "Expose read-only score/string-coordinate checksum/selection telemetry for rule checks.",
+    "Disable web-build file browsing: hide Open/Save controls and block mapped shortcuts, completion-screen actions, and open/save modal entry points; keep bundled tutorials, next levels and generation."
+  ],
+  "controls": "Arrows and Page Up/Page Down move selected string; comma/period slide selection; Shift+comma/period change selection size; U undo; F1 help; mouse drag rotates view/string."
+}
